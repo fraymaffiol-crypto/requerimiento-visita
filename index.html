@@ -24,10 +24,11 @@ iframe{width:100%;height:640px;border:1px solid #cdd4dd;border-radius:10px;margi
 <p class="sub">Cambia la fecha y la dirección del predio y descarga el PDF. Todo se genera en tu dispositivo.</p>
 <div class="card">
  <div class="f"><label for="fecha">Fecha del requerimiento</label><input type="date" id="fecha"></div>
+ <div class="f"><label for="cons">Consecutivo / Radicado</label><input type="text" id="cons" placeholder="Ej: 2026-0123 (vacío = N/A)"></div>
  <div class="f"><label for="dir">Dirección del predio</label>
   <textarea id="dir">CALLE 73 N° 40W-66 PARQUE INDUSTRIAL PROVINCIA DE SOTO II</textarea>
   <div class="hint">Se actualiza en los 3 lugares del documento: encabezado, justificación y recuadro inferior.</div></div>
- <div class="prev"><b>Fecha:</b> <span id="pf"></span><br><b>Dirección:</b> <span id="pd"></span></div>
+ <div class="prev"><b>Fecha:</b> <span id="pf"></span><br><b>Consecutivo:</b> <span id="pc"></span><br><b>Dirección:</b> <span id="pd"></span></div>
  <div class="btns"><button id="vp">Vista previa</button><button id="dl">Descargar PDF</button></div>
  <div id="msg"></div>
  <iframe id="frame" title="Vista previa"></iframe>
@@ -50,7 +51,7 @@ iframe{width:100%;height:640px;border:1px solid #cdd4dd;border-radius:10px;margi
 
 </script>
 <script>// Genera el PDF a partir de la plantilla (sin fecha ni dirección) dibujando los textos nuevos.
-async function generarRequerimiento(PDFLib, tplBytes, fechaTxt, direccion) {
+async function generarRequerimiento(PDFLib, tplBytes, fechaTxt, direccion, consecutivo) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.load(tplBytes);
   const page = doc.getPages()[0];
@@ -103,6 +104,15 @@ async function generarRequerimiento(PDFLib, tplBytes, fechaTxt, direccion) {
   // 1. Fecha del requerimiento
   page.drawText(fechaTxt, { x: 332.8, y: 880.33, size: 11, font: reg, color: negro });
 
+  // 1b. Consecutivo / Radicado (reemplaza el "N/A" de la plantilla si se escribe un valor)
+  const cons = (consecutivo || '').trim().replace(/\s+/g, ' ');
+  if (cons) {
+    page.drawRectangle({ x: 331.5, y: 865.4, width: 22, height: 12.2, color: rgb(1, 1, 1) });
+    let sc = 11;
+    while (sc > 7 && reg.widthOfTextAtSize(cons, sc) > 195) sc -= 0.25;
+    page.drawText(cons, { x: 332.8, y: 867.6, size: sc, font: reg, color: negro });
+  }
+
   // 2. Dirección de la visita (encabezado)
   parrafo(addr, reg, 10.1, { xs: [332.8], xFin: 527, y0: 815.24, paso: 13.6 });
 
@@ -138,14 +148,14 @@ const TPL_B64="JVBERi0xLjMKJb/3ov4KMSAwIG9iago8PCAvUGFnZXMgMyAwIFIgL1R5cGUgL0Nhd
 const tplBytes=Uint8Array.from(atob(TPL_B64),c=>c.charCodeAt(0));
 const $=id=>document.getElementById(id);
 const hoy=new Date();$('fecha').value=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
-function datos(){const f=$('fecha').value;const d=$('dir').value.toUpperCase().replace(/\s+/g,' ').trim().replace(/º/g,'°');return {f,d};}
-function refrescar(){const {f,d}=datos();$('pf').textContent=f?formatearFecha(f):'—';$('pd').textContent=d||'—';}
-$('fecha').addEventListener('input',refrescar);$('dir').addEventListener('input',refrescar);refrescar();
+function datos(){const f=$('fecha').value;const d=$('dir').value.toUpperCase().replace(/\s+/g,' ').trim().replace(/º/g,'°');const c=$('cons').value.trim().replace(/\s+/g,' ');return {f,d,c};}
+function refrescar(){const {f,d,c}=datos();$('pf').textContent=f?formatearFecha(f):'—';$('pc').textContent=c||'N/A';$('pd').textContent=d||'—';}
+$('fecha').addEventListener('input',refrescar);$('dir').addEventListener('input',refrescar);$('cons').addEventListener('input',refrescar);refrescar();
 async function crear(){
-  const {f,d}=datos();$('msg').textContent='';
+  const {f,d,c}=datos();$('msg').textContent='';
   if(!f){$('msg').textContent='Elige una fecha.';return null;}
   if(!d){$('msg').textContent='Escribe la dirección del predio.';return null;}
-  try{const bytes=await generarRequerimiento(PDFLib,tplBytes,formatearFecha(f),d);
+  try{const bytes=await generarRequerimiento(PDFLib,tplBytes,formatearFecha(f),d,c);
     return {blob:new Blob([bytes],{type:'application/pdf'}),d};}
   catch(e){$('msg').textContent='La dirección tiene un carácter que no se puede escribir en el PDF. Revisa símbolos especiales.';console.error(e);return null;}
 }
