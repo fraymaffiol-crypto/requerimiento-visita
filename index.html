@@ -114,7 +114,7 @@ async function generarRequerimiento(PDFLib, tplBytes, fechaTxt, direccion, conse
   }
 
   // 2. Dirección de la visita (encabezado)
-  parrafo(addr, reg, 10.1, { xs: [332.8], xFin: 527, y0: 815.24, paso: 13.6 });
+  let sh = 10.1, pasoH = 13.6; while (sh > 5.5) { pasoH = Math.min(13.6, sh * 1.15); if ((partir(addr, reg, sh, [194.2]).length - 1) * pasoH <= 42) break; sh -= 0.2; } parrafo(addr, reg, sh, { xs: [332.8], xFin: 527, y0: 815.24, paso: pasoH });
 
   // 3. Justificación: "ubicado en: <dirección> objeto del contrato de comodato vigente."
   let size = 10.1;
